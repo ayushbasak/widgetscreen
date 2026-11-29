@@ -330,6 +330,7 @@ export const MediaPlayerWidget: React.FC<MediaPlayerWidgetProps> = ({ config }) 
                     <img
                       src={activePlayer.artUrl}
                       alt={activePlayer.title}
+                      referrerPolicy="no-referrer"
                       className={`w-full h-full object-cover transition-transform duration-500 ${
                         isPlayingMedia ? 'scale-105' : 'scale-100 opacity-75'
                       }`}

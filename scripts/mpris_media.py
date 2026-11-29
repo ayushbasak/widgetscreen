@@ -113,7 +113,12 @@ def resolve_art_url(raw_url):
     if not raw_url:
         return ""
     if raw_url.startswith("file://"):
-        local_path = os.path.abspath(raw_url.replace("file://", ""))
+        try:
+            from urllib.parse import unquote, urlparse
+            parsed_path = unquote(urlparse(raw_url).path)
+            local_path = os.path.abspath(parsed_path)
+        except Exception:
+            local_path = os.path.abspath(raw_url.replace("file://", ""))
 
         # 1. Verify extension is a recognized image
         ext = os.path.splitext(local_path)[1].lower()
