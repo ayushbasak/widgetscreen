@@ -1,0 +1,247 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+html.dark {
+  color-scheme: dark;
+  --bg-app: #050507;
+  --bg-card: rgba(14, 16, 22, 0.85);
+  --border-card: rgba(255, 255, 255, 0.08);
+  --text-main: #f8fafc;
+  --text-sub: #94a3b8;
+}
+
+html.light {
+  color-scheme: light;
+  --bg-app: #eef2f6;
+  --bg-card: #ffffff;
+  --border-card: rgba(203, 213, 225, 0.85);
+  --text-main: #0f172a;
+  --text-sub: #334155;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+html.dark body,
+html.dark #root,
+html.dark .bg-background {
+  background-color: #050507 !important;
+  color: #e2e8f0 !important;
+}
+
+html.light body,
+html.light #root,
+html.light .bg-background {
+  background-color: #eef2f6 !important;
+  color: #0f172a !important;
+}
+
+/* Custom minimal scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+html.light ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.18);
+  border-radius: 9999px;
+}
+html.light ::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+/* Glass card styling */
+html.dark .glass-panel {
+  background: rgba(14, 16, 22, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 24px -1px rgba(0, 0, 0, 0.6);
+}
+
+html.light .glass-panel {
+  background: #ffffff;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(203, 213, 225, 0.85);
+  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+html.dark .glass-panel-subtle {
+  background: rgba(20, 23, 31, 0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+html.light .glass-panel-subtle {
+  background: #f8fafc;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid #e2e8f0;
+}
+
+html.dark .glass-panel-hover:hover {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(20, 23, 31, 0.85);
+}
+
+html.light .glass-panel-hover:hover {
+  border-color: #94a3b8;
+  background: #ffffff;
+}
+
+/* Glowing text effects */
+.text-glow-green {
+  text-shadow: 0 0 12px rgba(16, 185, 129, 0.5);
+}
+.text-glow-blue {
+  text-shadow: 0 0 12px rgba(59, 130, 246, 0.5);
+}
+.text-glow-red {
+  text-shadow: 0 0 12px rgba(239, 68, 68, 0.5);
+}
+
+/* =========================================================================
+   LIGHT MODE: Comprehensive High-Contrast Polish & Readability Overrides
+   Transforms all widget cards, numbers, labels, chips, and inputs cleanly
+   ========================================================================= */
+
+/* Primary Headings & Clock/Weather Numbers */
+html.light .text-white {
+  color: #0f172a !important;
+}
+html.light .text-neutral-100,
+html.light .text-neutral-200 {
+  color: #0f172a !important;
+}
+
+/* Secondary Labels & Info */
+html.light .text-neutral-300,
+html.light .text-neutral-400 {
+  color: #334155 !important;
+}
+
+/* Subtle & Muted metadata */
+html.light .text-neutral-500 {
+  color: #64748b !important;
+}
+html.light .text-neutral-600 {
+  color: #94a3b8 !important;
+}
+
+/* Drop shadow adjustment */
+html.light .drop-shadow-md {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.08)) !important;
+}
+
+/* Inner card surfaces, chips, and popovers */
+html.light .bg-neutral-950,
+html.light .bg-neutral-900 {
+  background-color: #ffffff !important;
+}
+html.light [class*="bg-neutral-950/"],
+html.light [class*="bg-neutral-900/"] {
+  background-color: #f8fafc !important;
+}
+html.light .bg-neutral-800,
+html.light [class*="bg-neutral-800/"] {
+  background-color: #f1f5f9 !important;
+}
+
+/* Card and chip borders */
+html.light .border-neutral-900,
+html.light [class*="border-neutral-900/"] {
+  border-color: #cbd5e1 !important;
+}
+html.light .border-neutral-800,
+html.light .border-neutral-700,
+html.light [class*="border-neutral-800/"],
+html.light [class*="border-neutral-700/"] {
+  border-color: #e2e8f0 !important;
+}
+
+/* Inputs & Form Elements */
+html.light input[type="text"],
+html.light textarea,
+html.light select {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+html.light input[type="text"]::placeholder,
+html.light textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+/* Buttons with deliberate solid accent colors KEEP white text */
+html.light .bg-blue-600,
+html.light .bg-blue-500,
+html.light .bg-emerald-600,
+html.light .bg-emerald-500,
+html.light .bg-red-600,
+html.light .bg-red-500 {
+  color: #ffffff !important;
+}
+html.light .bg-blue-600 *,
+html.light .bg-blue-500 *,
+html.light .bg-emerald-600 *,
+html.light .bg-emerald-500 *,
+html.light .bg-red-600 *,
+html.light .bg-red-500 * {
+  color: #ffffff !important;
+}
+
+/* Subtle accent chips/pill tags in light mode */
+html.light .bg-emerald-950\/40,
+html.light .bg-emerald-950\/50 {
+  background-color: #ecfdf5 !important;
+  border-color: #a7f3d0 !important;
+  color: #059669 !important;
+}
+html.light .bg-red-950\/40,
+html.light .bg-red-950\/50 {
+  background-color: #fef2f2 !important;
+  border-color: #fecaca !important;
+  color: #dc2626 !important;
+}
+html.light .bg-blue-950\/40,
+html.light .bg-blue-950\/60 {
+  background-color: #eff6ff !important;
+  border-color: #bfdbfe !important;
+  color: #2563eb !important;
+}
+
+/* Interactive Hover States in Light Mode */
+html.light .hover\:text-white:hover {
+  color: #0f172a !important;
+}
+html.light .hover\:bg-neutral-800:hover,
+html.light .hover\:bg-neutral-700:hover {
+  background-color: #e2e8f0 !important;
+}
+html.light .hover\:border-neutral-700\/80:hover {
+  border-color: #94a3b8 !important;
+}
+
+/* HTOP Track and Gauges in Light Mode */
+html.light .htop-bar-core {
+  background-size: 8px 100%;
+}
