@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { Navbar } from './components/Navbar'
 import { WidgetContainer } from './components/WidgetContainer'
 import { WidgetDrawer } from './components/WidgetDrawer'
+import { ConfigShareModal } from './components/ConfigShareModal'
 import { DEFAULT_WIDGETS } from './constants/defaultWidgets'
 import { WidgetItem, WidgetConfig } from './types/widget'
 import { useLocalStorage } from './hooks/useLocalStorage'
@@ -12,6 +13,7 @@ export const App: React.FC = () => {
   const [theme, setTheme] = useLocalStorage<'dark' | 'light'>('widgetscreen_theme', 'dark')
   const [isEditMode, setIsEditMode] = useState<boolean>(false)
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false)
+  const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false)
   const [gridWidth, setGridWidth] = useState<number>(1200)
 
   // Sync theme class on <html> element
@@ -26,7 +28,6 @@ export const App: React.FC = () => {
   }, [theme])
 
   const gridRef = useRef<HTMLDivElement>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Track grid container width for mouse drag calculations
   useEffect(() => {
@@ -86,39 +87,16 @@ export const App: React.FC = () => {
     }
   }
 
-  const handleExportLayout = () => {
-    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(widgets, null, 2))
-    const downloadAnchor = document.createElement('a')
-    downloadAnchor.setAttribute('href', dataStr)
-    downloadAnchor.setAttribute('download', `widgetscreen-layout-${new Date().toISOString().slice(0, 10)}.json`)
-    document.body.appendChild(downloadAnchor)
-    downloadAnchor.click()
-    downloadAnchor.remove()
+  const handleOpenConfigModal = () => {
+    setIsShareModalOpen(true)
   }
 
-  const handleImportLayout = () => {
-    fileInputRef.current?.click()
-  }
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = (event) => {
-      try {
-        const json = JSON.parse(event.target?.result as string)
-        if (Array.isArray(json)) {
-          setWidgets(json)
-        } else {
-          alert('Invalid layout file format.')
-        }
-      } catch (err) {
-        console.error('Failed to parse layout file', err)
-        alert('Could not parse JSON layout file.')
-      }
+  const handleApplyImport = (newWidgets: WidgetItem[], mode: 'replace' | 'append') => {
+    if (mode === 'replace') {
+      setWidgets(newWidgets)
+    } else {
+      setWidgets((prev) => [...prev, ...newWidgets])
     }
-    reader.readAsText(file)
-    e.target.value = ''
   }
 
   return (
@@ -129,15 +107,6 @@ export const App: React.FC = () => {
           : 'bg-[#eef2f6] text-slate-900 selection:bg-blue-100'
       }`}
     >
-      {/* Hidden file input for layout importing */}
-      <input
-        type="file"
-        ref={fileInputRef}
-        onChange={handleFileChange}
-        accept=".json"
-        className="hidden"
-      />
-
       {/* Top Navbar */}
       <Navbar
         isEditMode={isEditMode}
@@ -146,8 +115,8 @@ export const App: React.FC = () => {
         onToggleEditMode={() => setIsEditMode(!isEditMode)}
         onOpenAddWidget={() => setIsDrawerOpen(true)}
         onResetLayout={handleResetLayout}
-        onExportLayout={handleExportLayout}
-        onImportLayout={handleImportLayout}
+        onExportLayout={handleOpenConfigModal}
+        onImportLayout={handleOpenConfigModal}
       />
 
       {/* Main Dashboard Container */}
@@ -205,6 +174,15 @@ export const App: React.FC = () => {
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
         onAddWidget={handleAddWidget}
+      />
+
+      {/* Configuration Export & Import Modal */}
+      <ConfigShareModal
+        isOpen={isShareModalOpen}
+        onClose={() => setIsShareModalOpen(false)}
+        widgets={widgets}
+        theme={theme}
+        onApplyImport={handleApplyImport}
       />
     </div>
   )
