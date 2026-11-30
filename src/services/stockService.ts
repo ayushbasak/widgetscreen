@@ -41,7 +41,8 @@ export const POPULAR_WATCHLIST_PRESETS = [
   {
     group: 'US Markets & Tech',
     items: [
-      { label: 'S&P 500 (SPY)', symbol: 'AMEX:SPY' },
+      { label: 'S&P 500 Index', symbol: 'INDEXSP:.INX' },
+      { label: 'S&P 500 (SPY ETF)', symbol: 'AMEX:SPY' },
       { label: 'Nasdaq 100 (QQQ)', symbol: 'NASDAQ:QQQ' },
       { label: 'Nvidia (NVDA)', symbol: 'NASDAQ:NVDA' },
       { label: 'Apple (AAPL)', symbol: 'NASDAQ:AAPL' },

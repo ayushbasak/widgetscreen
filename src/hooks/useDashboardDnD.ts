@@ -99,6 +99,10 @@ export function useDashboardDnD({ setWidgets, isEditMode }: UseDashboardDnDProps
         if (targetColSpan !== currentTargetColSpan) {
           currentTargetColSpan = targetColSpan
           setResizePreviewCol(targetColSpan)
+          // Live auto-resize while holding mouse button:
+          setWidgets((prev) =>
+            prev.map((w) => (w.id === widget.id ? { ...w, colSpan: targetColSpan } : w))
+          )
         }
       }
 
@@ -106,12 +110,6 @@ export function useDashboardDnD({ setWidgets, isEditMode }: UseDashboardDnDProps
         window.removeEventListener('pointermove', handlePointerMove)
         window.removeEventListener('pointerup', handlePointerUp)
 
-        // Commit column width change once on pointer release, eliminating 60fps re-render barrage
-        if (currentTargetColSpan !== startColSpan) {
-          setWidgets((prev) =>
-            prev.map((w) => (w.id === widget.id ? { ...w, colSpan: currentTargetColSpan } : w))
-          )
-        }
         setIsResizingId(null)
         setResizePreviewCol(null)
       }

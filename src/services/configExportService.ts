@@ -28,6 +28,7 @@ const VALID_WIDGET_TYPES: Set<WidgetType> = new Set([
   'calendar',
   'media-player',
   'quick-notes',
+  'news',
 ])
 
 export interface ExportOptions {

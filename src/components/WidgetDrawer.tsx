@@ -9,6 +9,7 @@ import {
   Calendar,
   Music,
   FileText,
+  Newspaper,
   Plus,
 } from 'lucide-react'
 import { WidgetType, WidgetItem } from '../types/widget'
@@ -92,6 +93,14 @@ const WIDGET_CATALOG: WidgetTemplate[] = [
     colSpan: 4,
     icon: FileText,
     defaultConfig: { noteContent: '' },
+  },
+  {
+    type: 'news',
+    title: 'Google News Card',
+    description: 'Live top headlines from Google News across India, World, Tech, and Markets.',
+    colSpan: 5,
+    icon: Newspaper,
+    defaultConfig: { newsCategory: 'all', newsAutoRotate: true, newsRotateInterval: 18 },
   },
 ]
 

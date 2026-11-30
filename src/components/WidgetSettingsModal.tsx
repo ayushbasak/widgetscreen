@@ -469,6 +469,79 @@ export const WidgetSettingsModal: React.FC<WidgetSettingsModalProps> = ({ widget
               </div>
             </div>
           )}
+
+          {/* News Card Settings */}
+          {widget.type === 'news' && (
+            <div className="space-y-3 pt-2 border-t border-neutral-800">
+              <div className="flex items-center justify-between">
+                <span className="text-neutral-300">Default Region / Country</span>
+                <select
+                  value={config.newsCountry || 'IN'}
+                  onChange={(e) => setConfig({ ...config, newsCountry: e.target.value })}
+                  className="bg-neutral-800 border border-neutral-700 rounded px-2.5 py-1 text-white text-xs"
+                >
+                  <option value="IN">🇮🇳 India</option>
+                  <option value="US">🇺🇸 United States</option>
+                  <option value="GB">🇬🇧 United Kingdom</option>
+                  <option value="CA">🇨🇦 Canada</option>
+                  <option value="AU">🇦🇺 Australia</option>
+                  <option value="DE">🇩🇪 Germany</option>
+                  <option value="FR">🇫🇷 France</option>
+                  <option value="JP">🇯🇵 Japan</option>
+                  <option value="SG">🇸🇬 Singapore</option>
+                  <option value="AE">🇦🇪 UAE</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-neutral-300">Default Category</span>
+                <select
+                  value={config.newsCategory || 'all'}
+                  onChange={(e) => setConfig({ ...config, newsCategory: e.target.value as any })}
+                  className="bg-neutral-800 border border-neutral-700 rounded px-2.5 py-1 text-white text-xs"
+                >
+                  <option value="all">Top Mix (National & World)</option>
+                  <option value="local">National / Regional</option>
+                  <option value="world">World Headlines</option>
+                  <option value="tech">Technology & AI</option>
+                  <option value="business">Business & Markets</option>
+                  <option value="science">Science & Space</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-neutral-300 block">Auto-Rotate Pages</span>
+                  <span className="text-[10px] text-neutral-500 block">
+                    Automatically flip headline pages for ambient monitoring
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={config.newsAutoRotate !== false}
+                  onChange={(e) => setConfig({ ...config, newsAutoRotate: e.target.checked })}
+                  className="rounded bg-neutral-800 border-neutral-700 accent-blue-500 w-4 h-4 cursor-pointer"
+                />
+              </div>
+
+              {config.newsAutoRotate !== false && (
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-neutral-300">Page Flip Interval</span>
+                  <select
+                    value={config.newsRotateInterval || 18}
+                    onChange={(e) => setConfig({ ...config, newsRotateInterval: Number(e.target.value) })}
+                    className="bg-neutral-800 border border-neutral-700 rounded px-2.5 py-1 text-white text-xs"
+                  >
+                    <option value={10}>10 Seconds</option>
+                    <option value={15}>15 Seconds</option>
+                    <option value={18}>18 Seconds</option>
+                    <option value={30}>30 Seconds</option>
+                    <option value={60}>60 Seconds</option>
+                  </select>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-end gap-2 pt-3 border-t border-neutral-800 font-mono text-xs">

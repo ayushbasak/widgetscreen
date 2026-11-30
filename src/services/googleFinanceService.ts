@@ -64,8 +64,8 @@ const SYMBOL_DIRECTORY: Record<
     name: 'NIFTY 50 Index',
     shortName: 'Nifty 50',
     exchange: 'NSE',
-    currency: 'INR',
-    currencySymbol: '₹',
+    currency: 'PTS',
+    currencySymbol: '',
     basePrice: 24131.1,
     pe: '21.8',
     mktCap: '—',
@@ -74,8 +74,8 @@ const SYMBOL_DIRECTORY: Record<
     name: 'BSE SENSEX Index',
     shortName: 'Sensex',
     exchange: 'BSE',
-    currency: 'INR',
-    currencySymbol: '₹',
+    currency: 'PTS',
+    currencySymbol: '',
     basePrice: 79802.8,
     pe: '22.4',
     mktCap: '—',
@@ -162,13 +162,33 @@ const SYMBOL_DIRECTORY: Record<
   },
   'AMEX:SPY': {
     name: 'SPDR S&P 500 ETF Trust',
-    shortName: 'S&P 500',
+    shortName: 'SPY ETF',
     exchange: 'NYSE Arca',
     currency: 'USD',
     currencySymbol: '$',
     basePrice: 598.42,
     pe: '26.4',
     mktCap: '612B',
+  },
+  'INDEXSP:.INX': {
+    name: 'S&P 500 Index',
+    shortName: 'S&P 500',
+    exchange: 'S&P Dow Jones',
+    currency: 'PTS',
+    currencySymbol: '',
+    basePrice: 5969.3,
+    pe: '28.2',
+    mktCap: '—',
+  },
+  'NYSE:SPX': {
+    name: 'S&P 500 Index',
+    shortName: 'S&P 500',
+    exchange: 'S&P Dow Jones',
+    currency: 'PTS',
+    currencySymbol: '',
+    basePrice: 5969.3,
+    pe: '28.2',
+    mktCap: '—',
   },
   'NASDAQ:QQQ': {
     name: 'Invesco QQQ Trust (Nasdaq 100)',
@@ -309,11 +329,13 @@ const toYahooSymbol = (symbolStr: string): string => {
   if (upper.startsWith('NSE:')) {
     const raw = upper.replace('NSE:', '')
     if (raw === 'NIFTY' || raw === 'NIFTY50') return '%5ENSEI'
+    if (raw === 'JIO' || raw === 'JIOFIN') return 'JIOFIN.NS'
     return `${raw}.NS`
   }
   if (upper.startsWith('BSE:')) {
     const raw = upper.replace('BSE:', '')
     if (raw === 'SENSEX') return '%5EBSESN'
+    if (raw === 'JIO' || raw === 'JIOFIN') return 'JIOFIN.BO'
     return `${raw}.BO`
   }
   if (upper.startsWith('NASDAQ:') || upper.startsWith('NYSE:') || upper.startsWith('AMEX:')) {
@@ -321,6 +343,17 @@ const toYahooSymbol = (symbolStr: string): string => {
   }
   if (upper === 'NIFTY' || upper === 'NIFTY 50') return '%5ENSEI'
   if (upper === 'SENSEX') return '%5EBSESN'
+  if (upper === 'JIO' || upper === 'JIOFIN') return 'JIOFIN.NS'
+  if (
+    upper === 'INDEXSP:.INX' ||
+    upper === 'SPX' ||
+    upper === 'NYSE:SPX' ||
+    upper === 'S&P 500' ||
+    upper === 'SP500' ||
+    upper === '^GSPC'
+  ) {
+    return '%5EGSPC'
+  }
   if (upper === 'BTC' || upper === 'BTCUSD' || upper === 'BINANCE:BTCUSDT' || upper.startsWith('BINANCE:')) return 'BTC-USD'
   if (upper.includes(':')) return upper.split(':')[1]
   return upper
@@ -424,34 +457,10 @@ function generateRealisticCurve(
 
 // In-memory cache to prevent redundant network fetches
 const dataCache = new Map<string, { data: StockMarketData; timestamp: number }>()
-const CACHE_TTL_MS = 45000 // 45 seconds cache
-
-// Circuit breaker: if remote proxy returns 403 or errors, cool down for 10 minutes and use client curves
-let remoteProxyBlockedUntil = 0
-try {
-  if (typeof window !== 'undefined' && window.sessionStorage) {
-    const saved = window.sessionStorage.getItem('gf_proxy_blocked')
-    if (saved) {
-      const val = parseInt(saved, 10)
-      if (Date.now() < val) {
-        remoteProxyBlockedUntil = val
-      }
-    }
-  }
-} catch {}
-
-const tripCircuitBreaker = () => {
-  remoteProxyBlockedUntil = Date.now() + 10 * 60 * 1000
-  try {
-    if (typeof window !== 'undefined' && window.sessionStorage) {
-      window.sessionStorage.setItem('gf_proxy_blocked', String(remoteProxyBlockedUntil))
-    }
-  } catch {}
-}
+const CACHE_TTL_MS = 15000 // 15 seconds cache
 
 /**
  * Fetch real-time market data & chart points for Google Finance widget.
- * Uses in-memory caching and circuit breaker to avoid 403 rate limits.
  */
 export async function fetchGoogleFinanceData(
   symbolStr: string,
@@ -479,39 +488,166 @@ export async function fetchGoogleFinanceData(
     mktCap: '120B',
   }
 
-  // If remote proxy is known to be blocked with 403, immediately serve high-accuracy curve
-  if (Date.now() < remoteProxyBlockedUntil) {
-    const simulated = generateRealisticCurve(normSym, range, profile.basePrice)
-    const change = Number((simulated.currentPrice - simulated.previousClose).toFixed(2))
-    const changePercent = Number(((change / simulated.previousClose) * 100).toFixed(2))
-    const prices = simulated.points.map((p) => p.price)
+  // 1. For Crypto pairs (BTC, ETH, SOL), fetch directly from Binance official public API (CORS friendly, zero rate limits)
+  if (normSym.includes('BTC') || normSym.includes('BINANCE') || normSym.endsWith('USDT')) {
+    try {
+      const binancePair = normSym.includes('ETH')
+        ? 'ETHUSDT'
+        : normSym.includes('SOL')
+        ? 'SOLUSDT'
+        : 'BTCUSDT'
 
-    const result: StockMarketData = {
-      symbol: normSym,
-      name: profile.name,
-      shortName: profile.shortName || (normSym.includes(':') ? normSym.split(':')[1] : normSym),
-      exchange: profile.exchange,
-      currency: profile.currency,
-      currencySymbol: profile.currencySymbol,
-      price: simulated.currentPrice,
-      previousClose: simulated.previousClose,
-      change,
-      changePercent,
-      dayLow: Number(Math.min(...prices).toFixed(2)),
-      dayHigh: Number(Math.max(...prices).toFixed(2)),
-      yearLow: Number((profile.basePrice * 0.78).toFixed(2)),
-      yearHigh: Number((profile.basePrice * 1.28).toFixed(2)),
-      volume: '24.2M',
-      marketCap: profile.mktCap,
-      peRatio: profile.pe,
-      updatedAt: Date.now(),
-      points: simulated.points,
+      // Kline intervals: 1D -> 5m, 1M -> 1d, etc.
+      const interval = range === '1D' ? '5m' : range === '1M' ? '1d' : '1w'
+      const limit = range === '1D' ? 78 : 30
+
+      const [tickerRes, klineRes] = await Promise.all([
+        fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${binancePair}`),
+        fetch(`https://api.binance.com/api/v3/klines?symbol=${binancePair}&interval=${interval}&limit=${limit}`)
+      ])
+
+      if (tickerRes.ok && klineRes.ok) {
+        const ticker = await tickerRes.json()
+        const klines = await klineRes.json()
+
+        const currentPrice = parseFloat(ticker.lastPrice)
+        const previousClose = parseFloat(ticker.prevClosePrice)
+        const change = parseFloat(ticker.priceChange)
+        const changePercent = parseFloat(ticker.priceChangePercent)
+
+        const points: MarketDataPoint[] = klines.map((k: any[]) => {
+          const timeMs = k[0]
+          const closePrice = parseFloat(k[4])
+          const d = new Date(timeMs)
+          const label = range === '1D'
+            ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : d.toLocaleDateString([], { month: 'short', day: 'numeric' })
+          return { time: timeMs, label, price: closePrice }
+        })
+
+        if (points.length > 0) {
+          const result: StockMarketData = {
+            symbol: normSym,
+            name: normSym.includes('ETH') ? 'Ethereum (USD)' : normSym.includes('SOL') ? 'Solana (USD)' : 'Bitcoin (USD)',
+            shortName: normSym.includes('ETH') ? 'Ethereum' : normSym.includes('SOL') ? 'Solana' : 'Bitcoin',
+            exchange: 'Crypto',
+            currency: 'USD',
+            currencySymbol: '$',
+            price: currentPrice,
+            previousClose,
+            change,
+            changePercent,
+            dayLow: parseFloat(ticker.lowPrice),
+            dayHigh: parseFloat(ticker.highPrice),
+            yearLow: parseFloat(ticker.lowPrice) * 0.7,
+            yearHigh: parseFloat(ticker.highPrice) * 1.3,
+            volume: `${(parseFloat(ticker.volume) / 1000).toFixed(1)}K`,
+            marketCap: '1.2T',
+            peRatio: '—',
+            updatedAt: Date.now(),
+            points,
+          }
+
+          dataCache.set(cacheKey, { data: result, timestamp: Date.now() })
+          return result
+        }
+      }
+    } catch (cryptoErr) {
+      // Fall through to backend proxy
     }
-    dataCache.set(cacheKey, { data: result, timestamp: Date.now() })
-    return result
   }
 
   const yahooSym = toYahooSymbol(normSym)
+
+  // 1. Try our direct Node.js backend proxy first (/api/stocks)
+  try {
+    const res = await fetch(`/api/stocks?symbol=${encodeURIComponent(normSym)}&range=${range}`)
+    if (res.ok) {
+      const result = await res.json()
+      if (result && result.timestamp && result.indicators?.quote?.[0]?.close) {
+        const meta = result.meta || {}
+        const timestamps = result.timestamp as number[]
+        const closes = result.indicators.quote[0].close as (number | null)[]
+
+        const validPoints: MarketDataPoint[] = []
+        for (let i = 0; i < timestamps.length; i++) {
+          const val = closes[i]
+          if (val != null && !isNaN(val)) {
+            const timeMs = timestamps[i] * 1000
+            const d = new Date(timeMs)
+            const label =
+              range === '1D'
+                ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                : range === '1M' || range === 'YTD'
+                ? d.toLocaleDateString([], { month: 'short', day: 'numeric' })
+                : d.toLocaleDateString([], { month: 'short', year: '2-digit' })
+
+            validPoints.push({
+              time: timeMs,
+              label,
+              price: Number(val.toFixed(2)),
+            })
+          }
+        }
+
+        if (validPoints.length > 1) {
+          const latestPrice = meta.regularMarketPrice ?? validPoints[validPoints.length - 1].price
+          const prevClose = meta.previousClose ?? (meta.chartPreviousClose || validPoints[0].price)
+          const change = Number((latestPrice - prevClose).toFixed(2))
+          const changePercent = Number(((change / prevClose) * 100).toFixed(2))
+
+          const prices = validPoints.map((p) => p.price)
+          const isIndex =
+            normSym.includes('NIFTY') ||
+            normSym.includes('SENSEX') ||
+            normSym.includes('SPX') ||
+            normSym.includes('.INX') ||
+            normSym.includes('^GSPC') ||
+            meta.quoteType === 'INDEX'
+
+          const resolvedCurrency = isIndex ? 'PTS' : (meta.currency || profile.currency)
+          const resolvedCurrencySymbol = isIndex
+            ? ''
+            : resolvedCurrency === 'INR'
+            ? '₹'
+            : resolvedCurrency === 'USD'
+            ? '$'
+            : profile.currencySymbol
+
+          const marketData: StockMarketData = {
+            symbol: normSym,
+            name: meta.longName || meta.shortName || profile.name,
+            shortName: profile.shortName || (normSym.includes(':') ? normSym.split(':')[1] : normSym),
+            exchange: meta.exchangeName || profile.exchange,
+            currency: resolvedCurrency,
+            currencySymbol: resolvedCurrencySymbol,
+            price: Number(latestPrice.toFixed(2)),
+            previousClose: Number(prevClose.toFixed(2)),
+            change,
+            changePercent,
+            dayLow: Number((meta.regularMarketDayLow ?? Math.min(...prices)).toFixed(2)),
+            dayHigh: Number((meta.regularMarketDayHigh ?? Math.max(...prices)).toFixed(2)),
+            yearLow: Number((meta.fiftyTwoWeekLow ?? (latestPrice * 0.75)).toFixed(2)),
+            yearHigh: Number((meta.fiftyTwoWeekHigh ?? (latestPrice * 1.25)).toFixed(2)),
+            volume: meta.regularMarketVolume
+              ? meta.regularMarketVolume > 1e6
+                ? `${(meta.regularMarketVolume / 1e6).toFixed(1)}M`
+                : `${(meta.regularMarketVolume / 1e3).toFixed(1)}K`
+              : '24.2M',
+            marketCap: profile.mktCap,
+            peRatio: profile.pe,
+            updatedAt: Date.now(),
+            points: validPoints,
+          }
+
+          dataCache.set(cacheKey, { data: marketData, timestamp: Date.now() })
+          return marketData
+        }
+      }
+    }
+  } catch (backendErr) {
+    // Continue to external fallbacks if backend is not reachable
+  }
 
   // Range and interval mapping for Yahoo Finance API
   const rangeMap: Record<TimeRange, { range: string; interval: string }> = {
@@ -536,9 +672,6 @@ export async function fetchGoogleFinanceData(
     clearTimeout(timeout)
 
     if (!response.ok) {
-      if (response.status === 403 || response.status === 429) {
-        tripCircuitBreaker()
-      }
       throw new Error(`HTTP ${response.status}`)
     }
 
@@ -583,13 +716,21 @@ export async function fetchGoogleFinanceData(
         const yearLow = meta.fiftyTwoWeekLow || Number((dayLow * 0.82).toFixed(2))
         const yearHigh = meta.fiftyTwoWeekHigh || Number((dayHigh * 1.25).toFixed(2))
 
+        const isIndex =
+          normSym.includes('NIFTY') ||
+          normSym.includes('SENSEX') ||
+          normSym.includes('SPX') ||
+          normSym.includes('.INX') ||
+          normSym.includes('^GSPC') ||
+          meta.quoteType === 'INDEX'
+
         const finalData: StockMarketData = {
           symbol: normSym,
           name: meta.shortName || meta.longName || profile.name,
           shortName: meta.shortName || profile.shortName || (normSym.includes(':') ? normSym.split(':')[1] : normSym),
           exchange: meta.exchangeName || profile.exchange,
-          currency: meta.currency || profile.currency,
-          currencySymbol: meta.currency === 'INR' ? '₹' : '$',
+          currency: isIndex ? 'PTS' : (meta.currency || profile.currency),
+          currencySymbol: isIndex ? '' : meta.currency === 'INR' ? '₹' : '$',
           price: latestPrice,
           previousClose: prevClose,
           change,
@@ -609,8 +750,7 @@ export async function fetchGoogleFinanceData(
       }
     }
   } catch {
-    // If CORS proxy blocked or timed out, trip circuit breaker and serve clean curve
-    tripCircuitBreaker()
+    // If external CORS proxy fails, fall through
   }
 
   // Graceful fallback curve

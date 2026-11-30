@@ -170,7 +170,7 @@ export const SystemStatsWidget: React.FC<SystemStatsWidgetProps> = () => {
 
         return {
           ...prev,
-          uptimeSeconds: prev.uptimeSeconds + 1.5,
+          uptimeSeconds: prev.uptimeSeconds + 30,
           memUsed: Math.max(4.0, Math.min(15.2, realHeapUsedGB)),
           coreLoads: nextCoreLoads,
           tasks: {
@@ -190,7 +190,7 @@ export const SystemStatsWidget: React.FC<SystemStatsWidgetProps> = () => {
     const startTimer = () => {
       if (timer) clearInterval(timer)
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
-      timer = setInterval(tick, 1500)
+      timer = setInterval(tick, 30000)
     }
 
     tick()

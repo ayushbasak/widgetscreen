@@ -7,8 +7,14 @@ export type WidgetType =
   | 'calendar'
   | 'media-player'
   | 'quick-notes'
+  | 'news'
 
 export interface WidgetConfig {
+  // News config
+  newsCategory?: 'all' | 'local' | 'world' | 'tech' | 'business' | 'science'
+  newsCountry?: string // e.g. 'IN', 'US', 'GB', 'DE', etc.
+  newsAutoRotate?: boolean
+  newsRotateInterval?: number // seconds, default 15
   // Clock config
   timeFormat?: '12h' | '24h'
   showSeconds?: boolean

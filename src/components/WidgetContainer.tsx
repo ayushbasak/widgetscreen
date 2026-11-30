@@ -15,6 +15,7 @@ import { SystemStatsWidget } from './widgets/SystemStatsWidget'
 import { CalendarWidget } from './widgets/CalendarWidget'
 import { MediaPlayerWidget } from './widgets/MediaPlayerWidget'
 import { QuickNotesWidget } from './widgets/QuickNotesWidget'
+import { NewsCardWidget } from './widgets/NewsCardWidget'
 import { WidgetSettingsModal } from './WidgetSettingsModal'
 
 interface WidgetContainerProps {
@@ -126,6 +127,13 @@ const WidgetContainerComponent: React.FC<WidgetContainerProps> = ({
       case 'quick-notes':
         return (
           <QuickNotesWidget
+            config={widget.config}
+            onUpdateConfig={(newCfg) => onUpdate(widget.id, newCfg)}
+          />
+        )
+      case 'news':
+        return (
+          <NewsCardWidget
             config={widget.config}
             onUpdateConfig={(newCfg) => onUpdate(widget.id, newCfg)}
           />
