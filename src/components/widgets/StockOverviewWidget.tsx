@@ -176,8 +176,8 @@ export const StockOverviewWidget: React.FC<StockOverviewWidgetProps> = ({
   }, [symbolsKey])
 
   // Fetch data on timeframe change or manual refresh (Requirement #4)
-  const loadWatchlist = useCallback(async (forceFresh = false) => {
-    setLoading(true)
+  const loadWatchlist = useCallback(async (forceFresh = false, isSilent = false) => {
+    if (!isSilent) setLoading(true)
     try {
       const syms = symbolsKey.split(',').filter(Boolean)
       const results = await fetchMultipleStocks(syms, activeRange, forceFresh)
@@ -186,12 +186,22 @@ export const StockOverviewWidget: React.FC<StockOverviewWidgetProps> = ({
     } catch (err) {
       console.error('Failed to load watchlist:', err)
     } finally {
-      setLoading(false)
+      if (!isSilent) setLoading(false)
     }
   }, [symbolsKey, activeRange])
 
   useEffect(() => {
     loadWatchlist()
+  }, [loadWatchlist])
+
+  // Periodic Auto-Sync for Market Watchlist (every 30s)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      // Background silent refresh
+      loadWatchlist(true, true)
+    }, 30000)
+
+    return () => clearInterval(timer)
   }, [loadWatchlist])
 
   return (

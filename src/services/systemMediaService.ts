@@ -19,18 +19,26 @@ export interface SystemMediaData {
   error?: string
 }
 
+const isLocalHost = () =>
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1' ||
+    window.location.hostname === '::1')
+
 /**
  * Fetch currently playing system media across Brave, Chrome, Spotify, VLC, etc. via MPRIS2
  */
 export async function fetchSystemMediaStatus(): Promise<SystemMediaData> {
-  try {
-    const res = await fetch('/api/media', { cache: 'no-store' })
-    if (res.ok) {
-      const data: SystemMediaData = await res.json()
-      return data
+  if (isLocalHost()) {
+    try {
+      const res = await fetch('/api/media', { cache: 'no-store' })
+      if (res.ok) {
+        const data: SystemMediaData = await res.json()
+        return data
+      }
+    } catch (err) {
+      // Graceful fallback when running in static mode
     }
-  } catch (err) {
-    // Graceful fallback when running in static mode
   }
 
   return {

@@ -14,11 +14,20 @@ export interface SystemTelemetryData {
   uptimeSeconds: number
 }
 
+const isLocalHost = () =>
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1' ||
+    window.location.hostname === '::1')
+
 /**
  * Fetch real-time hardware telemetry (CPU cores, RAM, Swap, load avg, tasks, uptime)
  * from the host OS via Node.js /proc virtual filesystem.
  */
 export async function fetchSystemTelemetry(): Promise<SystemTelemetryData | null> {
+  if (!isLocalHost()) {
+    return null
+  }
   try {
     const res = await fetch('/api/system/stats', { cache: 'no-store' })
     if (res.ok) {

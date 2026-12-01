@@ -29,6 +29,7 @@ const QUICK_PICKS = [
   { label: 'SENSEX', symbol: 'BSE:SENSEX' },
   { label: 'RELIANCE', symbol: 'NSE:RELIANCE' },
   { label: 'TCS', symbol: 'NSE:TCS' },
+  { label: 'TOYOTA', symbol: 'TSE:7203.T' },
   { label: 'NVDA', symbol: 'NASDAQ:NVDA' },
   { label: 'AAPL', symbol: 'NASDAQ:AAPL' },
   { label: 'SPY', symbol: 'AMEX:SPY' },
@@ -51,12 +52,13 @@ export const StockChartWidget: React.FC<StockChartWidgetProps> = ({
   const chartSvgRef = useRef<SVGSVGElement>(null)
 
   // Load data function
-  const loadData = useCallback(async (isSilent = false) => {
+  const loadData = useCallback(async (isSilent = false, forceFresh = false) => {
     if (!isSilent) setLoading(true)
     try {
-      const result = await fetchGoogleFinanceData(symbol, activeRange)
+      const result = await fetchGoogleFinanceData(symbol, activeRange, forceFresh)
       setData(result)
       setLastRefreshed(new Date())
+      setMarketStatus(getMarketStatus(symbol))
     } catch (err) {
       console.error('Failed to load Google Finance data:', err)
     } finally {
@@ -66,8 +68,7 @@ export const StockChartWidget: React.FC<StockChartWidgetProps> = ({
 
   // Update market status when symbol changes
   useEffect(() => {
-    const status = getMarketStatus(symbol)
-    setMarketStatus(status)
+    setMarketStatus(getMarketStatus(symbol))
   }, [symbol])
 
   // Initial fetch and range change
@@ -75,23 +76,23 @@ export const StockChartWidget: React.FC<StockChartWidgetProps> = ({
     loadData()
   }, [loadData])
 
-  // Market-Hours Auto-Polling check (Requirement #2):
-  // "check if the market is open for that stock exchange ... if yes, pull data every 15 seconds ... else dont"
+  // Continuous market monitoring & Auto-Polling ticker:
+  // Runs every 15s. Continuously re-checks if market is open/closed.
+  // When market is open (or crypto), silently fetches latest live price data.
   useEffect(() => {
-    const currentStatus = getMarketStatus(symbol)
-    setMarketStatus(currentStatus)
+    // Initial check
+    const status = getMarketStatus(symbol)
+    setMarketStatus(status)
 
-    if (currentStatus.isOpen) {
-      const pollTimer = setInterval(() => {
-        const liveCheck = getMarketStatus(symbol)
-        setMarketStatus(liveCheck)
-        if (liveCheck.isOpen) {
-          loadData(true) // Silent background refresh
-        }
-      }, 15000) // 15 seconds polling
+    const pollTimer = setInterval(() => {
+      const liveCheck = getMarketStatus(symbol)
+      setMarketStatus(liveCheck)
+      if (liveCheck.isOpen) {
+        loadData(true, true) // Silent background refresh with fresh network fetch
+      }
+    }, 15000) // 15 seconds polling
 
-      return () => clearInterval(pollTimer)
-    }
+    return () => clearInterval(pollTimer)
   }, [symbol, loadData])
 
   const handleSelectSymbol = (newSym: string) => {
@@ -308,7 +309,7 @@ export const StockChartWidget: React.FC<StockChartWidgetProps> = ({
 
           {/* Manual Reload Button */}
           <button
-            onClick={() => loadData(false)}
+            onClick={() => loadData(false, true)}
             disabled={loading}
             title={`Reload latest data (Auto-polls every 15s when ${marketStatus.exchange} is open)`}
             className="p-1.5 rounded-lg bg-neutral-900/80 hover:bg-neutral-800 text-neutral-300 hover:text-white border border-neutral-800 transition-all flex items-center gap-1.5"

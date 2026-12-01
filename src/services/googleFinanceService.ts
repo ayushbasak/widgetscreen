@@ -210,13 +210,37 @@ const SYMBOL_DIRECTORY: Record<
     pe: '—',
     mktCap: '1.93T',
   },
+  'TSE:7203': {
+    name: 'Toyota Motor Corporation',
+    shortName: 'Toyota',
+    exchange: 'TSE',
+    currency: 'JPY',
+    currencySymbol: '¥',
+    basePrice: 3409.0,
+    pe: '9.4',
+    mktCap: '42.8T',
+  },
+  'TSE:7203.T': {
+    name: 'Toyota Motor Corporation',
+    shortName: 'Toyota',
+    exchange: 'TSE',
+    currency: 'JPY',
+    currencySymbol: '¥',
+    basePrice: 3409.0,
+    pe: '9.4',
+    mktCap: '42.8T',
+  },
 }
 
 /**
  * Check if the stock exchange for the given symbol is currently open.
- * For example:
+ * Supports:
  * - NSE / BSE: Mon-Fri 09:15 to 15:30 IST
- * - NYSE / NASDAQ: Mon-Fri 09:30 to 16:00 EST
+ * - TSE / TYO (Tokyo): Mon-Fri 09:00 to 11:30 and 12:30 to 15:30 JST (Lunch break 11:30-12:30)
+ * - NYSE / NASDAQ / AMEX: Mon-Fri 09:30 to 16:00 EST
+ * - LSE (London): Mon-Fri 08:00 to 16:30 GMT/BST
+ * - HKEX (Hong Kong): Mon-Fri 09:30 to 12:00 and 13:00 to 16:00 HKT
+ * - ASX (Australia): Mon-Fri 10:00 to 16:00 AEST
  * - Crypto: 24/7 Always Open
  */
 export const getMarketStatus = (symbolStr: string): MarketStatus => {
@@ -233,23 +257,27 @@ export const getMarketStatus = (symbolStr: string): MarketStatus => {
     }
   }
 
-  // Determine timezone & hours
+  // Determine timezone, hours, sessions, and exchange name
   let timeZone = 'Asia/Kolkata'
   let exchangeName = 'NSE'
-  let openHour = 9
-  let openMinute = 15
-  let closeHour = 15
-  let closeMinute = 30
   let tzLabel = 'IST'
+  let sessions: Array<{ openH: number; openM: number; closeH: number; closeM: number }> = [
+    { openH: 9, openM: 15, closeH: 15, closeM: 30 }
+  ]
 
-  if (sym.startsWith('BSE:') || sym.endsWith('.BO') || sym.includes('SENSEX')) {
+  if (sym.startsWith('TSE:') || sym.startsWith('TYO:') || sym.endsWith('.T') || sym.includes('TOYOTA') || sym.includes('7203')) {
+    exchangeName = 'TSE'
+    timeZone = 'Asia/Tokyo'
+    tzLabel = 'JST'
+    sessions = [
+      { openH: 9, openM: 0, closeH: 11, closeM: 30 },
+      { openH: 12, openM: 30, closeH: 15, closeM: 30 },
+    ]
+  } else if (sym.startsWith('BSE:') || sym.endsWith('.BO') || sym.includes('SENSEX')) {
     exchangeName = 'BSE'
     timeZone = 'Asia/Kolkata'
-    openHour = 9
-    openMinute = 15
-    closeHour = 15
-    closeMinute = 30
     tzLabel = 'IST'
+    sessions = [{ openH: 9, openM: 15, closeH: 15, closeM: 30 }]
   } else if (
     sym.startsWith('NASDAQ:') ||
     sym.startsWith('NYSE:') ||
@@ -259,22 +287,40 @@ export const getMarketStatus = (symbolStr: string): MarketStatus => {
     sym === 'MSFT' ||
     sym === 'TSLA' ||
     sym === 'SPY' ||
-    sym === 'QQQ'
+    sym === 'QQQ' ||
+    sym.includes('SPX') ||
+    sym.includes('.INX') ||
+    sym.includes('^GSPC')
   ) {
     exchangeName = 'US Markets'
     timeZone = 'America/New_York'
-    openHour = 9
-    openMinute = 30
-    closeHour = 16
-    closeMinute = 0
     tzLabel = 'EST'
+    sessions = [{ openH: 9, openM: 30, closeH: 16, closeM: 0 }]
+  } else if (sym.startsWith('LON:') || sym.startsWith('LSE:') || sym.endsWith('.L')) {
+    exchangeName = 'LSE'
+    timeZone = 'Europe/London'
+    tzLabel = 'GMT'
+    sessions = [{ openH: 8, openM: 0, closeH: 16, closeM: 30 }]
+  } else if (sym.startsWith('HKG:') || sym.startsWith('HKEX:') || sym.endsWith('.HK')) {
+    exchangeName = 'HKEX'
+    timeZone = 'Asia/Hong_Kong'
+    tzLabel = 'HKT'
+    sessions = [
+      { openH: 9, openM: 30, closeH: 12, closeM: 0 },
+      { openH: 13, openM: 0, closeH: 16, closeM: 0 },
+    ]
+  } else if (sym.startsWith('ASX:') || sym.endsWith('.AX')) {
+    exchangeName = 'ASX'
+    timeZone = 'Australia/Sydney'
+    tzLabel = 'AEST'
+    sessions = [{ openH: 10, openM: 0, closeH: 16, closeM: 0 }]
   }
 
-  // Get current date & time in the exchange's timezone
+  // Get current date & time in the exchange's timezone using hourCycle: 'h23'
   const now = new Date()
   const dtf = new Intl.DateTimeFormat('en-US', {
     timeZone,
-    hour12: false,
+    hourCycle: 'h23',
     weekday: 'short',
     hour: 'numeric',
     minute: 'numeric',
@@ -287,29 +333,62 @@ export const getMarketStatus = (symbolStr: string): MarketStatus => {
 
   for (const part of parts) {
     if (part.type === 'weekday') weekday = part.value
-    if (part.type === 'hour') currentHour = parseInt(part.value, 10)
+    if (part.type === 'hour') {
+      currentHour = parseInt(part.value, 10)
+      if (currentHour === 24) currentHour = 0
+    }
     if (part.type === 'minute') currentMin = parseInt(part.value, 10)
   }
 
   const isWeekend = weekday === 'Sat' || weekday === 'Sun'
   const currentTotalMins = currentHour * 60 + currentMin
-  const openTotalMins = openHour * 60 + openMinute
-  const closeTotalMins = closeHour * 60 + closeMinute
 
-  const isWithinHours = currentTotalMins >= openTotalMins && currentTotalMins < closeTotalMins
-  const isOpen = !isWeekend && isWithinHours
+  // Check if current time falls inside any active trading session
+  let isOpen = false
+  let currentSessionClosingMins = 0
+
+  if (!isWeekend) {
+    for (const sess of sessions) {
+      const openTotalMins = sess.openH * 60 + sess.openM
+      const closeTotalMins = sess.closeH * 60 + sess.closeM
+      if (currentTotalMins >= openTotalMins && currentTotalMins < closeTotalMins) {
+        isOpen = true
+        currentSessionClosingMins = closeTotalMins
+        break
+      }
+    }
+  }
 
   const timeString = `${String(currentHour).padStart(2, '0')}:${String(currentMin).padStart(2, '0')} ${tzLabel}`
 
+  const firstSession = sessions[0]
+  const firstOpenMins = firstSession.openH * 60 + firstSession.openM
+  const lastSession = sessions[sessions.length - 1]
+  const lastCloseMins = lastSession.closeH * 60 + lastSession.closeM
+
   let scheduleInfo = ''
   if (isOpen) {
-    scheduleInfo = `Closes at ${closeHour > 12 ? closeHour - 12 : closeHour}:${String(closeMinute).padStart(2, '0')} PM ${tzLabel}`
+    const closeH = Math.floor(currentSessionClosingMins / 60)
+    const closeM = currentSessionClosingMins % 60
+    const h12 = closeH > 12 ? closeH - 12 : closeH === 0 ? 12 : closeH
+    const ampm = closeH >= 12 ? 'PM' : 'AM'
+    scheduleInfo = `Session closes at ${h12}:${String(closeM).padStart(2, '0')} ${ampm} ${tzLabel}`
   } else if (isWeekend) {
-    scheduleInfo = `Opens Monday at ${openHour}:${String(openMinute).padStart(2, '0')} AM ${tzLabel}`
-  } else if (currentTotalMins < openTotalMins) {
-    scheduleInfo = `Opens today at ${openHour}:${String(openMinute).padStart(2, '0')} AM ${tzLabel}`
+    scheduleInfo = `Opens Monday at ${firstSession.openH}:${String(firstSession.openM).padStart(2, '0')} AM ${tzLabel}`
+  } else if (currentTotalMins < firstOpenMins) {
+    scheduleInfo = `Opens today at ${firstSession.openH}:${String(firstSession.openM).padStart(2, '0')} AM ${tzLabel}`
+  } else if (currentTotalMins >= lastCloseMins) {
+    scheduleInfo = `Closed • Opens next session at ${firstSession.openH}:${String(firstSession.openM).padStart(2, '0')} AM ${tzLabel}`
   } else {
-    scheduleInfo = `Closed • Opens next session at ${openHour}:${String(openMinute).padStart(2, '0')} AM ${tzLabel}`
+    // Inter-session break (e.g. TSE lunch break)
+    const nextSession = sessions.find((s) => s.openH * 60 + s.openM > currentTotalMins)
+    if (nextSession) {
+      const nH12 = nextSession.openH > 12 ? nextSession.openH - 12 : nextSession.openH
+      const ampm = nextSession.openH >= 12 ? 'PM' : 'AM'
+      scheduleInfo = `Inter-session break • Resumes at ${nH12}:${String(nextSession.openM).padStart(2, '0')} ${ampm} ${tzLabel}`
+    } else {
+      scheduleInfo = `Closed • Opens next session at ${firstSession.openH}:${String(firstSession.openM).padStart(2, '0')} AM ${tzLabel}`
+    }
   }
 
   return {
@@ -338,6 +417,10 @@ const toYahooSymbol = (symbolStr: string): string => {
     if (raw === 'JIO' || raw === 'JIOFIN') return 'JIOFIN.BO'
     return `${raw}.BO`
   }
+  if (upper.startsWith('TSE:') || upper.startsWith('TYO:')) {
+    const raw = upper.replace(/^(TSE|TYO):/, '')
+    return raw.endsWith('.T') ? raw : `${raw}.T`
+  }
   if (upper.startsWith('NASDAQ:') || upper.startsWith('NYSE:') || upper.startsWith('AMEX:')) {
     return upper.split(':')[1]
   }
@@ -355,7 +438,15 @@ const toYahooSymbol = (symbolStr: string): string => {
     return '%5EGSPC'
   }
   if (upper === 'BTC' || upper === 'BTCUSD' || upper === 'BINANCE:BTCUSDT' || upper.startsWith('BINANCE:')) return 'BTC-USD'
-  if (upper.includes(':')) return upper.split(':')[1]
+  if (upper.includes(':')) {
+    const parts = upper.split(':')
+    const ex = parts[0]
+    const ticker = parts[1]
+    if (ex === 'LON' || ex === 'LSE') return ticker.endsWith('.L') ? ticker : `${ticker}.L`
+    if (ex === 'HKG' || ex === 'HKEX') return ticker.endsWith('.HK') ? ticker : `${ticker}.HK`
+    if (ex === 'ASX') return ticker.endsWith('.AX') ? ticker : `${ticker}.AX`
+    return ticker
+  }
   return upper
 }
 
@@ -477,13 +568,37 @@ export async function fetchGoogleFinanceData(
     }
   }
 
+  const getCurrencyForSymbol = (sym: string, exch: string) => {
+    if (sym.startsWith('NSE') || sym.startsWith('BSE') || exch === 'NSE' || exch === 'BSE') return { currency: 'INR', currencySymbol: '₹' }
+    if (sym.startsWith('TSE') || sym.startsWith('TYO') || sym.endsWith('.T') || exch === 'TSE' || exch === 'TYO') return { currency: 'JPY', currencySymbol: '¥' }
+    if (sym.startsWith('LON') || sym.startsWith('LSE') || sym.endsWith('.L') || exch === 'LSE') return { currency: 'GBP', currencySymbol: '£' }
+    if (sym.startsWith('HKG') || sym.startsWith('HKEX') || sym.endsWith('.HK') || exch === 'HKEX') return { currency: 'HKD', currencySymbol: 'HK$' }
+    if (sym.startsWith('ASX') || sym.endsWith('.AX') || exch === 'ASX') return { currency: 'AUD', currencySymbol: 'A$' }
+    if (sym.startsWith('EURONEXT') || sym.startsWith('EPA') || sym.startsWith('ETR')) return { currency: 'EUR', currencySymbol: '€' }
+    return { currency: 'USD', currencySymbol: '$' }
+  }
+
+  const defaultExchange = normSym.includes(':')
+    ? normSym.split(':')[0]
+    : normSym.endsWith('.T')
+    ? 'TSE'
+    : normSym.endsWith('.L')
+    ? 'LSE'
+    : normSym.endsWith('.HK')
+    ? 'HKEX'
+    : normSym.endsWith('.AX')
+    ? 'ASX'
+    : 'Stock'
+
+  const defaultCurr = getCurrencyForSymbol(normSym, defaultExchange)
+
   const profile = SYMBOL_DIRECTORY[normSym] || {
-    name: normSym.replace(/^(NSE|BSE|NASDAQ|NYSE|AMEX|BINANCE):/, ''),
+    name: normSym.replace(/^(NSE|BSE|TSE|TYO|NASDAQ|NYSE|AMEX|LSE|LON|HKEX|HKG|ASX|BINANCE):/, ''),
     shortName: normSym.includes(':') ? normSym.split(':')[1] : normSym,
-    exchange: normSym.includes(':') ? normSym.split(':')[0] : 'Stock',
-    currency: normSym.startsWith('NSE') || normSym.startsWith('BSE') ? 'INR' : 'USD',
-    currencySymbol: normSym.startsWith('NSE') || normSym.startsWith('BSE') ? '₹' : '$',
-    basePrice: 150.0,
+    exchange: defaultExchange,
+    currency: defaultCurr.currency,
+    currencySymbol: defaultCurr.currencySymbol,
+    basePrice: defaultCurr.currency === 'JPY' ? 3400.0 : 150.0,
     pe: '24.5',
     mktCap: '120B',
   }
@@ -610,6 +725,12 @@ export async function fetchGoogleFinanceData(
             ? ''
             : resolvedCurrency === 'INR'
             ? '₹'
+            : resolvedCurrency === 'JPY'
+            ? '¥'
+            : resolvedCurrency === 'GBP'
+            ? '£'
+            : resolvedCurrency === 'EUR'
+            ? '€'
             : resolvedCurrency === 'USD'
             ? '$'
             : profile.currencySymbol
@@ -724,13 +845,28 @@ export async function fetchGoogleFinanceData(
           normSym.includes('^GSPC') ||
           meta.quoteType === 'INDEX'
 
+        const resolvedFallbackCurrency = isIndex ? 'PTS' : (meta.currency || profile.currency)
+        const resolvedFallbackCurrencySymbol = isIndex
+          ? ''
+          : resolvedFallbackCurrency === 'INR'
+          ? '₹'
+          : resolvedFallbackCurrency === 'JPY'
+          ? '¥'
+          : resolvedFallbackCurrency === 'GBP'
+          ? '£'
+          : resolvedFallbackCurrency === 'EUR'
+          ? '€'
+          : resolvedFallbackCurrency === 'USD'
+          ? '$'
+          : profile.currencySymbol
+
         const finalData: StockMarketData = {
           symbol: normSym,
           name: meta.shortName || meta.longName || profile.name,
           shortName: meta.shortName || profile.shortName || (normSym.includes(':') ? normSym.split(':')[1] : normSym),
           exchange: meta.exchangeName || profile.exchange,
-          currency: isIndex ? 'PTS' : (meta.currency || profile.currency),
-          currencySymbol: isIndex ? '' : meta.currency === 'INR' ? '₹' : '$',
+          currency: resolvedFallbackCurrency,
+          currencySymbol: resolvedFallbackCurrencySymbol,
           price: latestPrice,
           previousClose: prevClose,
           change,

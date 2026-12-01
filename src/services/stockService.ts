@@ -53,6 +53,16 @@ export const POPULAR_WATCHLIST_PRESETS = [
     ],
   },
   {
+    group: 'Japan & Global (TSE / Tokyo)',
+    items: [
+      { label: 'Toyota Motor', symbol: 'TSE:7203.T' },
+      { label: 'Sony Group', symbol: 'TSE:6758.T' },
+      { label: 'Nintendo', symbol: 'TSE:7974.T' },
+      { label: 'SoftBank Group', symbol: 'TSE:9984.T' },
+      { label: 'Nikkei 225', symbol: 'INDEXNIKKEI:NI225' },
+    ],
+  },
+  {
     group: 'Crypto & Commodities',
     items: [
       { label: 'Bitcoin (BTC)', symbol: 'BINANCE:BTCUSDT' },

@@ -566,6 +566,10 @@ function stocksApiPlugin(): Plugin {
       if (raw === 'JIO' || raw === 'JIOFIN') return 'JIOFIN.BO'
       return `${raw}.BO`
     }
+    if (upper.startsWith('TSE:') || upper.startsWith('TYO:')) {
+      const raw = upper.replace(/^(TSE|TYO):/, '')
+      return raw.endsWith('.T') ? raw : `${raw}.T`
+    }
     if (upper.startsWith('NASDAQ:') || upper.startsWith('NYSE:') || upper.startsWith('AMEX:')) {
       return upper.split(':')[1]
     }
@@ -585,7 +589,15 @@ function stocksApiPlugin(): Plugin {
     if (upper === 'BTC' || upper === 'BTCUSD' || upper === 'BINANCE:BTCUSDT' || upper.startsWith('BINANCE:')) {
       return 'BTC-USD'
     }
-    if (upper.includes(':')) return upper.split(':')[1]
+    if (upper.includes(':')) {
+      const parts = upper.split(':')
+      const ex = parts[0]
+      const ticker = parts[1]
+      if (ex === 'LON' || ex === 'LSE') return ticker.endsWith('.L') ? ticker : `${ticker}.L`
+      if (ex === 'HKG' || ex === 'HKEX') return ticker.endsWith('.HK') ? ticker : `${ticker}.HK`
+      if (ex === 'ASX') return ticker.endsWith('.AX') ? ticker : `${ticker}.AX`
+      return ticker
+    }
     return upper
   }
 
